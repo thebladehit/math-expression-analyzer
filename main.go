@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	an "pzcs-lab1/an"
+	as "pzcs-lab1/associate"
+	cm "pzcs-lab1/commute"
 	df "pzcs-lab1/dataflow"
 	pr "pzcs-lab1/parallel"
 	pf "pzcs-lab1/postfix"
@@ -39,8 +41,8 @@ func main() {
 	treeBuilder := tr.NewTreeBuilder()
 	simplifier := sm.NewSimplifier()
 	parallelizer := pr.NewParallelizer()
-	//commuter := cm.NewCommuter()
-	//associator := as.NewAssociator()
+	commuter := cm.NewCommuter()
+	associator := as.NewAssociator()
 
 	fmt.Print("Введіть вираз: ")
 	input, err := reader.ReadString('\n')
@@ -67,18 +69,28 @@ func main() {
 	PrintOptimizations(optimizations)
 	PrintTree("Дерево виразу після оптимізацій", tree)
 
-	//PrintForms("Форми за законом комутативності", commuter.Forms(tree, formsLimit), formsLimit)
-	//PrintForms("Форми за законом асоціативності", associator.Forms(tree, formsLimit), formsLimit)
+	commutative := commuter.Forms(tree, formsLimit)
+	associative := associator.Forms(tree, formsLimit)
+	var both []*tr.Node
+	for _, f := range commutative {
+		both = append(both, associator.Forms(f, max(1, formsLimit/len(commutative)))...)
+	}
+	both = tr.Unique(both)
 
-	//var both []*tr.Node
-	//for _, f := range commuter.Forms(tree, formsLimit) {
-	//	both = append(both, associator.Forms(f, formsLimit)...)
-	//}
-	//both = tr.Unique(both)
-	//PrintForms("Форми за обома законами", both[:min(len(both), formsLimit)], formsLimit)
+	parallel := parallelizer.Parallelize(tree)
+	PrintTree("Дерево паралельної форми", parallel)
 
-	tree = parallelizer.Parallelize(tree)
-	PrintTree("Дерево паралельної форми", tree)
+	classes := Compare(map[string][]*tr.Node{
+		"початкова":      {tree},
+		"паралельна":     {parallel},
+		"комутативність": commutative,
+		"асоціативність": associative,
+		"обидва закони":  both,
+	})
+	PrintComparison(classes)
+
+	tree = classes[0].Example
+	PrintTree("Оптимальна форма "+tr.ToInfix(tree), tree)
 
 	tasks := df.BuildGraph(tree)
 	PrintGraph(tasks)
